@@ -64,7 +64,14 @@ const ssm = new SSMClient();
  */
 async function updateSsmParameter(parameterName, parameterValue) {
   if (parameterName.startsWith("/prx/stag/Spire/")) {
-    console.log(`Setting: ${parameterName} = ${parameterValue}`);
+    console.log(
+      JSON.stringify({
+        msg: "Setting SSM Parameter",
+        name: parameterName,
+        value: parameterValue,
+      }),
+    );
+
     await ssm.send(
       new PutParameterCommand({
         Name: parameterName,
@@ -123,7 +130,7 @@ async function updateParameters(environmentVariables, environmentVariableName) {
  * @param {EventBridgeEvent<"CodeBuild Build State Change", CodeBuildStateChangeDetail>} event
  */
 export const handler = async (event) => {
-  console.log(JSON.stringify(event));
+  console.log(JSON.stringify({ invokePayload: event }));
 
   const eventDetail = event.detail;
   const info = eventDetail["additional-information"];
@@ -153,7 +160,9 @@ export const handler = async (event) => {
     eventDetail["build-status"] === "SUCCEEDED"
   ) {
     console.log(
-      "Artifacts were published for this build. Checking for parameters to update.",
+      JSON.stringify({
+        msg: "Artifacts were published for this build. Checking for parameters to update.",
+      }),
     );
 
     await updateParameters(allEnvars, "PRX_SPIRE_ECR_PKG_PARAMETERS");

@@ -71,7 +71,7 @@ async function buildAttachments(event) {
  * @param {EventBridgeEvent<"CodeBuild Build State Change", *>} event
  */
 export const handler = async (event) => {
-  console.log(JSON.stringify(event));
+  console.log(JSON.stringify({ invokePayload: event }));
 
   const attachments = await buildAttachments(event);
 

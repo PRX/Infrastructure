@@ -115,7 +115,7 @@ async function startBuild(
  * @param {GitHubPullRequestWebhookPayload|GitHubPushWebhookPayload} event
  */
 async function triggerBuild(ciContentsResponse, event) {
-  console.log("Starting CodeBuild run");
+  console.log(JSON.stringify({ msg: "Starting CodeBuild run" }));
 
   // ciContentsResponse is the JSON body response from a Contents API request
   // to GitHub for a buildspec.yml file in the project that triggered the
@@ -130,7 +130,7 @@ async function triggerBuild(ciContentsResponse, event) {
   // Only trigger builds for repositories where the buildspec appears to be
   // be designed for use with CI. Look for an `PRX_` string as a test.
   if (!buildspec.includes("PRX_")) {
-    console.log("Skipping unsupported buildspec.yml");
+    console.log(JSON.stringify({ msg: "Skipping unsupported buildspec.yml" }));
     return;
   }
 
@@ -236,7 +236,7 @@ async function triggerBuild(ciContentsResponse, event) {
     );
   }
 
-  console.log("CodeBuild started");
+  console.log(JSON.stringify({ msg: "CodeBuild started" }));
 }
 
 /**
@@ -248,7 +248,7 @@ async function triggerBuild(ciContentsResponse, event) {
  */
 function getBuildspecContentJson(event) {
   return new Promise((resolve, reject) => {
-    console.log("Getting buildspec contents");
+    console.log(JSON.stringify({ msg: "Getting buildspec contents" }));
 
     // Get request properties
     const repo = event.repository.full_name;
@@ -268,7 +268,9 @@ function getBuildspecContentJson(event) {
     options.headers["Content-Length"] = Buffer.byteLength("");
 
     // Request with response handler
-    console.log(`Calling contents API: ${options.path}`);
+    console.log(
+      JSON.stringify({ msg: "Calling contents API", path: options.path }),
+    );
     const req = request(options, (res) => {
       res.setEncoding("utf8");
 
@@ -280,15 +282,20 @@ function getBuildspecContentJson(event) {
       res.on("end", () => {
         switch (res.statusCode) {
           case 200:
-            console.log("Found CodeBuild support");
+            console.log(JSON.stringify({ msg: "Found CodeBuild support" }));
             resolve(json);
             break;
           case 404:
-            console.log("No CodeBuild support!");
+            console.log(JSON.stringify({ msg: "No CodeBuild support!" }));
             resolve(false);
             break;
           default:
-            console.error(`Request failed ${res.statusCode}!`);
+            console.error(
+              JSON.stringify({
+                msg: "Contents request failed",
+                statusCode: res.statusCode,
+              }),
+            );
             console.error(json);
             reject(new Error("Contents request failed!"));
         }
@@ -296,7 +303,7 @@ function getBuildspecContentJson(event) {
     });
 
     req.setTimeout(1000, () => {
-      console.log("========= request timed out");
+      console.log(JSON.stringify({ msg: "========= request timed out" }));
     });
 
     // Generic request error handling
@@ -317,7 +324,7 @@ async function handleCiEvent(event) {
   if (buildspecContentJson) {
     await triggerBuild(buildspecContentJson, event);
 
-    console.log("Done");
+    console.log(JSON.stringify({ msg: "Done" }));
   }
 }
 
@@ -329,10 +336,13 @@ async function handleCiEvent(event) {
  * @param {GitHubPullRequestWebhookPayload} event
  */
 async function handlePullRequestEvent(event) {
-  console.log("Handling pull_request event");
+  console.log(JSON.stringify({ msg: "Handling pull_request event" }));
 
   if (PR_ACTION_TRIGGERS.includes(event.action)) {
-    console.log(`With action: ${event.action}`);
+    console.log(
+      JSON.stringify({ msg: "Event for action", action: event.action }),
+    );
+
     await handleCiEvent(event);
   }
 }
@@ -346,20 +356,20 @@ async function handlePullRequestEvent(event) {
  * @param {GitHubPushWebhookPayload} event
  */
 async function handlePushEvent(event) {
-  console.log("Handling push event");
+  console.log(JSON.stringify({ msg: "Handling push event" }));
 
   if (event.ref === `refs/heads/${event.repository.default_branch}`) {
-    console.log("Push event was for default branch");
+    console.log(JSON.stringify({ msg: "Push event was for default branch" }));
+
     await handleCiEvent(event);
   }
 }
 
 /**
  * @param {PushEvent|PullRequestEvent} event
- * @returns {Promise<void>}
  */
 export const handler = async (event) => {
-  console.log(JSON.stringify(event));
+  console.log(JSON.stringify({ invokePayload: event }));
 
   const githubEvent = event["detail-type"];
   const githubEventObj = event.detail;
@@ -376,6 +386,8 @@ export const handler = async (event) => {
       );
       break;
     default:
-      console.log("Ignoring this event type!");
+      console.warn(
+        JSON.stringify({ msg: "Ignoring this event type!", type: githubEvent }),
+      );
   }
 };

@@ -6,9 +6,9 @@
  * Lambdas will pick it up and process the event. This is done in two steps so
  * the GitHub request can return quickly.
  *
- * The `source` of the EventBridge events is `org.prx.ci.github-webhook`, and
- * the `detail-type` will match the GitHub event type from the webhook data
- * (push, pull_request, etc).
+ * The `source` of the sent EventBridge events is `org.prx.ci.github-webhook`,
+ * and the `detail-type` will match the GitHub event type from the webhook data
+ * (push, pull_request, etc). `detail` will the be body of the webhook request.
  */
 
 import { createHmac } from "node:crypto";
@@ -30,9 +30,16 @@ const OK_RESPONSE = { statusCode: 200 };
  * @throws GitHub webhook validation error
  */
 export const handler = async (event) => {
+  console.log(JSON.stringify({ invokePayload: event }));
+
   const githubSignature = event.headers["x-hub-signature"].split("=")[1];
 
-  console.log(`Checking event signature: ${githubSignature}`);
+  console.log(
+    JSON.stringify({
+      msg: "Checking event signature",
+      signature: githubSignature,
+    }),
+  );
 
   const key = process.env.GITHUB_WEBHOOK_SECRET;
   const data = event.body;
@@ -42,12 +49,17 @@ export const handler = async (event) => {
     throw new Error("Invalid signature!");
   }
 
-  console.log(`Handling event: ${event.headers["x-github-event"]}`);
+  console.log(
+    JSON.stringify({
+      msg: "Handling GitHub event",
+      event: event.headers["x-github-event"],
+    }),
+  );
   const body = event.isBase64Encoded
     ? Buffer.from(event.body, "base64").toString("utf-8")
     : event.body;
 
-  console.log(body);
+  console.log(JSON.stringify({ msg: "Normalized request body", body }));
 
   switch (event.headers["x-github-event"]) {
     case "ping":
