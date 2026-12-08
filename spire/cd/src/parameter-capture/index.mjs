@@ -13,7 +13,7 @@ import {
 } from "@aws-sdk/client-codepipeline";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
-const { StandardRetryStrategy } = require("@aws-sdk/middleware-retry");
+import { StandardRetryStrategy } from "@aws-sdk/middleware-retry";
 
 const MAXIMUM_ATTEMPTS = 6;
 const MAXIMUM_RETRY_DELAY = 10000;

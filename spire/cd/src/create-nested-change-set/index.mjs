@@ -14,8 +14,8 @@ const customRetryStrategy = new StandardRetryStrategy(
   },
 );
 
-const { CloudFormation } = require("@aws-sdk/client-cloudformation");
-const { CodePipeline } = require("@aws-sdk/client-codepipeline");
+import { CloudFormation } from "@aws-sdk/client-cloudformation";
+import { CodePipeline } from "@aws-sdk/client-codepipeline";
 
 const cloudformation = new CloudFormation({
   retryStrategy: customRetryStrategy,
