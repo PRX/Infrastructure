@@ -1,3 +1,5 @@
+/** @import { APIGatewayProxyEventV2, Context } from "aws-lambda" */
+
 /**
  * This expects to handle origin requests from a CloudFront distribution. The
  * origin path configured on the distribution should be of the format
@@ -48,13 +50,15 @@
  *     Raw path: /301/www.new-domain.com/path/to/include/in/redirect______/path/to/drop/from/redirect
  *     Proxy parameter: www.new-domain.com/path/to/include/in/redirect______/path/to/drop/from/redirect
  *     Response: 301 https://www.new-domain.com/path/to/include/in/redirect
+ * @param {APIGatewayProxyEventV2} event
+ * @param {Context} context
  */
 export const handler = async (event, context) => ({
   statusCode: event.rawPath.substring(1, 4),
   headers: {
     location: `https://${
-      decodeURIComponent(event.pathParameters.proxy).split('______')[0]
-    }${event.rawQueryString?.length ? `?${event.rawQueryString}` : ''}`,
-    'x-prx-id': context.awsRequestId,
+      decodeURIComponent(event.pathParameters.proxy).split("______")[0]
+    }${event.rawQueryString?.length ? `?${event.rawQueryString}` : ""}`,
+    "x-prx-id": context.awsRequestId,
   },
 });
