@@ -21,7 +21,7 @@ const codepipeline = new CodePipelineClient();
 /**
  * @param {SNSEvent} event
  */
-exports.handler = async (event) => {
+export const handler = async (event) => {
   console.log(JSON.stringify(event));
 
   /** @type {CodePipelineApprovalNotification} */
