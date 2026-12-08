@@ -1,7 +1,7 @@
 /** @import { DescribeChangeSetOutput } from "@aws-sdk/client-cloudformation" */
 
-const { CloudFormation } = require("@aws-sdk/client-cloudformation");
-const { StandardRetryStrategy } = require("@aws-sdk/middleware-retry");
+import { CloudFormation } from "@aws-sdk/client-cloudformation";
+import { StandardRetryStrategy } from "@aws-sdk/middleware-retry";
 
 const MAXIMUM_ATTEMPTS = 6;
 const MAXIMUM_RETRY_DELAY = 10000;
