@@ -82,9 +82,15 @@
  */
 
 /**
+ * @typedef {Object} CodePipelinePipelineExecutionResult
+ * @property {string} external-execution-summary
+ */
+
+/**
  * @typedef {Object} CodePipelinePipelineExecutionStateChangeDetail
  * @property {string} pipeline
  * @property {string} stage
+ * @property {string} execution-id
  * @property {"STARTED"|"SUCCEEDED"|"FAILED"} state
  */
 
@@ -92,6 +98,7 @@
  * @typedef {Object} CodePipelineStageExecutionStateChangeDetail
  * @property {string} pipeline
  * @property {string} stage
+ * @property {string} execution-id
  * @property {"STARTED"|"SUCCEEDED"|"FAILED"} state
  */
 
@@ -100,6 +107,8 @@
  * @property {string} pipeline
  * @property {string} stage
  * @property {string} action
+ * @property {string} execution-id
+ * @property {CodePipelinePipelineExecutionResult} execution-result
  * @property {"STARTED"|"SUCCEEDED"|"FAILED"} state
  */
 

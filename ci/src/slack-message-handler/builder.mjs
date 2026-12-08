@@ -43,6 +43,7 @@ export async function statusBlocks(event) {
 
   // Combine all envionment variables into a single key-value object (rather
   // than multiple arrays of objects)
+  /** @type {Object<string, string>} */
   const allEnvVars = [...envVars, ...exportedEnvVars].reduce(
     (acc, cur) => ({ ...acc, [cur.name]: cur.value }),
     {},
@@ -56,6 +57,7 @@ export async function statusBlocks(event) {
   const codeBucket = allEnvVars.PRX_APPLICATION_CODE_BUCKET;
   const targetArch = allEnvVars.PRX_TARGET_ARCHITECTURE;
 
+  /** @type {Object<string, string>} */
   const verb = {
     IN_PROGRESS: "Building",
     SUCCEEDED: "Built",
@@ -179,8 +181,8 @@ export async function statusBlocks(event) {
 
   // For default branch pushes, include a list of commits
   if (!pr) {
-    const beforeSha = allEnvVars["PRX_GITHUB_BEFORE"];
-    const afterSha = allEnvVars["PRX_GITHUB_AFTER"];
+    const beforeSha = allEnvVars.PRX_GITHUB_BEFORE;
+    const afterSha = allEnvVars.PRX_GITHUB_AFTER;
     const resp = await compareCommits(ownerAndRepo, beforeSha, afterSha);
 
     if (resp?.commits?.length > 0) {

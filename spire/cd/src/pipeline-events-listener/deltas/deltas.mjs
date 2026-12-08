@@ -1,4 +1,4 @@
-/** @import { DeltasReport, ParameterDeltas } from "../types.mjs" */
+/** @import { DeltasReport, ParameterDelta, ParameterDeltas } from "../types.mjs" */
 
 import getChangeSetFamily from "./change-set-family.mjs";
 import deltaArrow from "./delta-arrow.mjs";
@@ -15,6 +15,11 @@ function parameterDeltasList(deltas) {
     return "This change set contained no meaningful parameter deltas.";
   }
 
+  /**
+   * @param {ParameterDelta} delta
+   * @param {boolean} noLinks
+   * @returns
+   */
   function listItem(delta, noLinks = false) {
     const oldValue = deltaValue(delta.parameter, delta.stackValue, noLinks);
     const arrow = deltaArrow(delta, noLinks);

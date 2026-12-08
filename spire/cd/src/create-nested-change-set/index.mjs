@@ -75,7 +75,7 @@ export const handler = async (event) => {
           ChangeSetName: changeSetName,
         });
       }
-    } catch (e) {}
+    } catch (_e) {}
 
     // createChangeSet returns immediately once the the request to make the
     // change set has been made; it doesn't wait for the change set to actually

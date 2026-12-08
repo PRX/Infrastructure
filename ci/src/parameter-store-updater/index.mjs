@@ -16,6 +16,42 @@
  * staging environment.)
  */
 
+/** @import { EventBridgeEvent } from "aws-lambda" */
+
+/**
+ * @typedef {object} CodeBuildStateChangeDetail
+ * @property {string} build-status
+ * @property {string} build-id
+ * @property {string} project-name
+ * @property {CodeBuildStateChangeDetailAdditionalInformation} additional-information
+ */
+
+/**
+ * @typedef {object} CodeBuildStateChangeDetailAdditionalInformation
+ * @property {number} build-number
+ * @property {CodeBuildStateChangeDetailAdditionalInformationEnvironment} environment
+ * @property {CodeBuildStateChangeDetailAdditionalInformationEnvironmentExportedVariable[]} exported-environment-variables
+ */
+
+/**
+ * @typedef {object} CodeBuildStateChangeDetailAdditionalInformationEnvironment
+ * @property {string} image
+ * @property {CodeBuildStateChangeDetailAdditionalInformationEnvironmentVariable[]} environment-variables
+ */
+
+/**
+ * @typedef {object} CodeBuildStateChangeDetailAdditionalInformationEnvironmentVariable
+ * @property {string} name
+ * @property {string} type
+ * @property {string} value
+ */
+
+/**
+ * @typedef {object} CodeBuildStateChangeDetailAdditionalInformationEnvironmentExportedVariable
+ * @property {string} name
+ * @property {string} value
+ */
+
 import { PutParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 
 const ssm = new SSMClient();
@@ -41,7 +77,7 @@ async function updateSsmParameter(parameterName, parameterValue) {
 }
 
 /**
- * @param {object} environmentVariables - All environment variables present in a build result
+ * @param {Object<string, string>} environmentVariables - All environment variables present in a build result
  * @param {string} environmentVariableName - The name of the environment variable to inspect for parameter mappings
  */
 async function updateParameters(environmentVariables, environmentVariableName) {
@@ -83,6 +119,9 @@ async function updateParameters(environmentVariables, environmentVariableName) {
   }
 }
 
+/**
+ * @param {EventBridgeEvent<"CodeBuild Build State Change", CodeBuildStateChangeDetail>} event
+ */
 export const handler = async (event) => {
   console.log(JSON.stringify(event));
 
@@ -92,6 +131,7 @@ export const handler = async (event) => {
   // Combine the build's passed-in environment variables and any explicitly
   // exported environment variables (which may have been defined as part of the
   // build, but not passed in when the build started).
+  /** @type {Object<string, string>} */
   const allEnvars = {};
 
   for (const envar of info.environment["environment-variables"] || []) {

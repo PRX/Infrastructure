@@ -1,3 +1,6 @@
+/** @import { Endpoints } from "@octokit/types" */
+/** @typedef {Endpoints["GET /repos/{owner}/{repo}/compare/{basehead}"]["response"]["data"]} CommitComparison */
+
 import { request } from "node:https";
 
 /**
@@ -6,7 +9,7 @@ import { request } from "node:https";
  * @param {string} ownerAndRepo
  * @param {string} before
  * @param {string} after
- * @returns
+ * @returns {Promise<CommitComparison>}
  */
 export async function compareCommits(ownerAndRepo, before, after) {
   return new Promise((resolve, reject) => {
@@ -16,7 +19,7 @@ export async function compareCommits(ownerAndRepo, before, after) {
       before === "0000000000000000000000000000000000000000" ||
       after === "0000000000000000000000000000000000000000"
     ) {
-      resolve({});
+      resolve(undefined);
     }
 
     const options = {

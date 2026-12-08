@@ -10,8 +10,37 @@
 /** @import { EventBridgeEvent } from "aws-lambda" */
 
 /**
- * @typedef {Object} CodeBuildStateChangeDetail
+ * @typedef {object} CodeBuildStateChangeDetail
  * @property {string} build-status
+ * @property {string} build-id
+ * @property {string} project-name
+ * @property {CodeBuildStateChangeDetailAdditionalInformation} additional-information
+ */
+
+/**
+ * @typedef {object} CodeBuildStateChangeDetailAdditionalInformation
+ * @property {number} build-number
+ * @property {CodeBuildStateChangeDetailAdditionalInformationEnvironment} environment
+ * @property {CodeBuildStateChangeDetailAdditionalInformationEnvironmentExportedVariable[]} exported-environment-variables
+ */
+
+/**
+ * @typedef {object} CodeBuildStateChangeDetailAdditionalInformationEnvironment
+ * @property {string} image
+ * @property {CodeBuildStateChangeDetailAdditionalInformationEnvironmentVariable[]} environment-variables
+ */
+
+/**
+ * @typedef {object} CodeBuildStateChangeDetailAdditionalInformationEnvironmentVariable
+ * @property {string} name
+ * @property {string} type
+ * @property {string} value
+ */
+
+/**
+ * @typedef {object} CodeBuildStateChangeDetailAdditionalInformationEnvironmentExportedVariable
+ * @property {string} name
+ * @property {string} value
  */
 
 import {
