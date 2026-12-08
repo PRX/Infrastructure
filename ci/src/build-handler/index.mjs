@@ -15,10 +15,10 @@
  * the function is intended to handle.
  */
 
-import { request } from 'node:https';
-import { CodeBuildClient, StartBuildCommand } from '@aws-sdk/client-codebuild';
+import { request } from "node:https";
+import { CodeBuildClient, StartBuildCommand } from "@aws-sdk/client-codebuild";
 
-const codebuild = new CodeBuildClient({ apiVersion: '2016-10-06' });
+const codebuild = new CodeBuildClient();
 
 /** @typedef { import('aws-lambda').SNSEvent } SNSEvent */
 /** @typedef { import('@octokit/types').Endpoints["GET /repos/{owner}/{repo}"]["response"]["data"] } ReposGetResponseData } */
@@ -42,17 +42,17 @@ const codebuild = new CodeBuildClient({ apiVersion: '2016-10-06' });
  */
 
 const PR_ACTION_TRIGGERS = [
-  'opened',
-  'reopened',
-  'synchronize',
-  'ready_for_review',
-  'unlocked',
+  "opened",
+  "reopened",
+  "synchronize",
+  "ready_for_review",
+  "unlocked",
 ];
-const USER_AGENT = 'PRX/Infrastructure (github-event-handler)';
+const USER_AGENT = "PRX/Infrastructure (github-event-handler)";
 const GITHUB_HEADERS = {
   Authorization: `token ${process.env.GITHUB_ACCESS_TOKEN}`,
-  Accept: 'application/vnd.github.v3+json',
-  'User-Agent': USER_AGENT,
+  Accept: "application/vnd.github.v3+json",
+  "User-Agent": USER_AGENT,
 };
 
 /**
@@ -60,7 +60,7 @@ const GITHUB_HEADERS = {
  * @returns {event is GitHubPullRequestWebhookPayload}
  */
 function eventIsPullRequest(event) {
-  if (Object.prototype.hasOwnProperty.call(event, 'pull_request')) {
+  if (Object.hasOwn(event, "pull_request")) {
     return true;
   }
 
@@ -90,7 +90,7 @@ async function startBuild(
   return codebuild.send(
     new StartBuildCommand({
       projectName,
-      sourceTypeOverride: 'GITHUB',
+      sourceTypeOverride: "GITHUB",
       sourceLocationOverride: event.repository.clone_url,
       sourceVersion: eventIsPullRequest(event)
         ? `pr/${event.pull_request.number}`
@@ -108,7 +108,7 @@ async function startBuild(
  * @param {GitHubPullRequestWebhookPayload|GitHubPushWebhookPayload} event
  */
 async function triggerBuild(ciContentsResponse, event) {
-  console.log('Starting CodeBuild run');
+  console.log("Starting CodeBuild run");
 
   // ciContentsResponse is the JSON body response from a Contents API request
   // to GitHub for a buildspec.yml file in the project that triggered the
@@ -117,13 +117,13 @@ async function triggerBuild(ciContentsResponse, event) {
   /** @type {ReposGetContentResponseData} */
   const ghData = JSON.parse(ciContentsResponse);
   // TODO Not sure why it thinks ghData.content doesn't exist
-  // @ts-ignore
-  const buildspec = Buffer.from(ghData.content, 'base64').toString('utf8');
+  // @ts-expect-error
+  const buildspec = Buffer.from(ghData.content, "base64").toString("utf8");
 
   // Only trigger builds for repositories where the buildspec appears to be
   // be designed for use with CI. Look for an `PRX_` string as a test.
-  if (!buildspec.includes('PRX_')) {
-    console.log('Skipping unsupported buildspec.yml');
+  if (!buildspec.includes("PRX_")) {
+    console.log("Skipping unsupported buildspec.yml");
     return;
   }
 
@@ -133,11 +133,11 @@ async function triggerBuild(ciContentsResponse, event) {
 
   const environmentVariables = [
     {
-      name: 'PRX_REPO',
+      name: "PRX_REPO",
       value: event.repository.full_name, // e.g. PRX/MyApp
     },
     {
-      name: 'PRX_COMMIT',
+      name: "PRX_COMMIT",
       value: commitRef,
     },
   ];
@@ -155,28 +155,28 @@ async function triggerBuild(ciContentsResponse, event) {
     const baseBranch = event.pull_request.base.ref;
     const author = event.pull_request.user.login;
     const action = event.action;
-    environmentVariables.push({ name: 'PRX_GITHUB_PR', value: `${num}` });
-    environmentVariables.push({ name: 'PRX_GITHUB_PR_TITLE', value: title });
+    environmentVariables.push({ name: "PRX_GITHUB_PR", value: `${num}` });
+    environmentVariables.push({ name: "PRX_GITHUB_PR_TITLE", value: title });
     environmentVariables.push({
-      name: 'PRX_GITHUB_PR_BASE_BRANCH',
+      name: "PRX_GITHUB_PR_BASE_BRANCH",
       value: baseBranch,
     });
-    environmentVariables.push({ name: 'PRX_GITHUB_PR_AUTHOR', value: author });
-    environmentVariables.push({ name: 'PRX_GITHUB_ACTION', value: action });
-    environmentVariables.push({ name: 'PRX_BRANCH', value: branch });
+    environmentVariables.push({ name: "PRX_GITHUB_PR_AUTHOR", value: author });
+    environmentVariables.push({ name: "PRX_GITHUB_ACTION", value: action });
+    environmentVariables.push({ name: "PRX_BRANCH", value: branch });
 
     // If the buildspec appears to be making an explicit choice about
     // publishing, respect that choice. Otherwise, default to no publishing for
     // pull requests. Note: this is pretty hacky; it is approximating actual
     // YAML parsing, so it may be somewhat fragile and unreliable.
     if (
-      buildspec.includes('PRX_CI_PUBLISH: true') ||
+      buildspec.includes("PRX_CI_PUBLISH: true") ||
       buildspec.includes('PRX_CI_PUBLISH: "true"') ||
       buildspec.includes("PRX_CI_PUBLISH: 'true'")
     ) {
-      environmentVariables.push({ name: 'PRX_CI_PUBLISH', value: 'true' });
+      environmentVariables.push({ name: "PRX_CI_PUBLISH", value: "true" });
     } else {
-      environmentVariables.push({ name: 'PRX_CI_PUBLISH', value: 'false' });
+      environmentVariables.push({ name: "PRX_CI_PUBLISH", value: "false" });
     }
   } else {
     // All other events should be code pushes to the default branch. These
@@ -185,38 +185,38 @@ async function triggerBuild(ciContentsResponse, event) {
     // determine where and how to handle successful builds (e.g. where to
     // push the code, etc).
 
-    const branch = (event.ref || 'unknown').replace(/^refs\/heads\//, '');
+    const branch = (event.ref || "unknown").replace(/^refs\/heads\//, "");
     const before = event.before;
     const after = event.after;
-    environmentVariables.push({ name: 'PRX_BRANCH', value: branch });
-    environmentVariables.push({ name: 'PRX_CI_PUBLISH', value: 'true' });
-    environmentVariables.push({ name: 'PRX_GITHUB_BEFORE', value: before });
-    environmentVariables.push({ name: 'PRX_GITHUB_AFTER', value: after });
+    environmentVariables.push({ name: "PRX_BRANCH", value: branch });
+    environmentVariables.push({ name: "PRX_CI_PUBLISH", value: "true" });
+    environmentVariables.push({ name: "PRX_GITHUB_BEFORE", value: before });
+    environmentVariables.push({ name: "PRX_GITHUB_AFTER", value: after });
   }
 
   // If the buildspec explicitly specifies any architectures, only include the
   // architectures listed
   if (
-    buildspec.includes('PRX_BUILD_X86_64') ||
-    buildspec.includes('PRX_BUILD_AARCH64')
+    buildspec.includes("PRX_BUILD_X86_64") ||
+    buildspec.includes("PRX_BUILD_AARCH64")
   ) {
-    if (buildspec.includes('PRX_BUILD_X86_64')) {
+    if (buildspec.includes("PRX_BUILD_X86_64")) {
       await startBuild(
         event,
         buildspec,
         environmentVariables,
         process.env.X64_CODEBUILD_PROJECT_NAME,
-        [{ name: 'PRX_TARGET_ARCHITECTURE', value: 'x86_64' }],
+        [{ name: "PRX_TARGET_ARCHITECTURE", value: "x86_64" }],
       );
     }
 
-    if (buildspec.includes('PRX_BUILD_AARCH64')) {
+    if (buildspec.includes("PRX_BUILD_AARCH64")) {
       await startBuild(
         event,
         buildspec,
         environmentVariables,
         process.env.ARM_CODEBUILD_PROJECT_NAME,
-        [{ name: 'PRX_TARGET_ARCHITECTURE', value: 'aarch64' }],
+        [{ name: "PRX_TARGET_ARCHITECTURE", value: "aarch64" }],
       );
     }
   } else {
@@ -225,11 +225,11 @@ async function triggerBuild(ciContentsResponse, event) {
       buildspec,
       environmentVariables,
       process.env.X64_CODEBUILD_PROJECT_NAME,
-      [{ name: 'PRX_TARGET_ARCHITECTURE', value: 'x86_64' }],
+      [{ name: "PRX_TARGET_ARCHITECTURE", value: "x86_64" }],
     );
   }
 
-  console.log('CodeBuild started');
+  console.log("CodeBuild started");
 }
 
 /**
@@ -241,61 +241,61 @@ async function triggerBuild(ciContentsResponse, event) {
  */
 function getBuildspecContentJson(event) {
   return new Promise((resolve, reject) => {
-    console.log('Getting buildspec contents');
+    console.log("Getting buildspec contents");
 
     // Get request properties
     const repo = event.repository.full_name;
-    const path = 'buildspec.yml';
+    const path = "buildspec.yml";
     const ref = eventIsPullRequest(event)
       ? event.pull_request.head.sha
       : event.after;
 
     // Setup request options
     const options = {
-      host: 'api.github.com',
+      host: "api.github.com",
       path: `/repos/${repo}/contents/${path}?ref=${ref}`,
-      method: 'GET',
+      method: "GET",
       headers: GITHUB_HEADERS,
     };
 
-    options.headers['Content-Length'] = Buffer.byteLength('');
+    options.headers["Content-Length"] = Buffer.byteLength("");
 
     // Request with response handler
     console.log(`Calling contents API: ${options.path}`);
     const req = request(options, (res) => {
-      res.setEncoding('utf8');
+      res.setEncoding("utf8");
 
-      let json = '';
-      res.on('data', (chunk) => {
+      let json = "";
+      res.on("data", (chunk) => {
         console.log(chunk);
         json += chunk;
       });
-      res.on('end', () => {
+      res.on("end", () => {
         switch (res.statusCode) {
           case 200:
-            console.log('Found CodeBuild support');
+            console.log("Found CodeBuild support");
             resolve(json);
             break;
           case 404:
-            console.log('No CodeBuild support!');
+            console.log("No CodeBuild support!");
             resolve(false);
             break;
           default:
             console.error(`Request failed ${res.statusCode}!`);
             console.error(json);
-            reject(new Error('Contents request failed!'));
+            reject(new Error("Contents request failed!"));
         }
       });
     });
 
     req.setTimeout(1000, () => {
-      console.log('========= request timed out');
+      console.log("========= request timed out");
     });
 
     // Generic request error handling
-    req.on('error', (e) => reject(e));
+    req.on("error", (e) => reject(e));
 
-    req.write('');
+    req.write("");
     req.end();
   });
 }
@@ -310,7 +310,7 @@ async function handleCiEvent(event) {
   if (buildspecContentJson) {
     await triggerBuild(buildspecContentJson, event);
 
-    console.log('Done');
+    console.log("Done");
   }
 }
 
@@ -322,7 +322,7 @@ async function handleCiEvent(event) {
  * @param {GitHubPullRequestWebhookPayload} event
  */
 async function handlePullRequestEvent(event) {
-  console.log('Handling pull_request event');
+  console.log("Handling pull_request event");
 
   if (PR_ACTION_TRIGGERS.includes(event.action)) {
     console.log(`With action: ${event.action}`);
@@ -339,10 +339,10 @@ async function handlePullRequestEvent(event) {
  * @param {GitHubPushWebhookPayload} event
  */
 async function handlePushEvent(event) {
-  console.log('Handling push event');
+  console.log("Handling push event");
 
   if (event.ref === `refs/heads/${event.repository.default_branch}`) {
-    console.log('Push event was for default branch');
+    console.log("Push event was for default branch");
     await handleCiEvent(event);
   }
 }
@@ -354,17 +354,17 @@ async function handlePushEvent(event) {
 export const handler = async (event) => {
   console.log(JSON.stringify(event));
 
-  const githubEvent = event['detail-type'];
+  const githubEvent = event["detail-type"];
   const githubEventObj = event.detail;
 
   switch (githubEvent) {
-    case 'push':
+    case "push":
       await handlePushEvent(githubEventObj);
       break;
-    case 'pull_request':
+    case "pull_request":
       await handlePullRequestEvent(githubEventObj);
       break;
     default:
-      console.log('Ignoring this event type!');
+      console.log("Ignoring this event type!");
   }
 };

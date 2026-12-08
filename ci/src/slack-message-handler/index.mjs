@@ -7,15 +7,25 @@
  * details that are included in the CodeBuild event.
  */
 
+/** @import { EventBridgeEvent } from "aws-lambda" */
+
+/**
+ * @typedef {Object} CodeBuildStateChangeDetail
+ * @property {string} build-status
+ */
+
 import {
   EventBridgeClient,
   PutEventsCommand,
-} from '@aws-sdk/client-eventbridge';
-import { statusBlocks } from './builder.mjs';
-import { statusColor } from './color.mjs';
+} from "@aws-sdk/client-eventbridge";
+import { statusBlocks } from "./builder.mjs";
+import { statusColor } from "./color.mjs";
 
-const eventbridge = new EventBridgeClient({ apiVersion: '2015-10-07' });
+const eventbridge = new EventBridgeClient();
 
+/**
+ * @param {EventBridgeEvent<"CodeBuild Build State Change", CodeBuildStateChangeDetail>} event
+ */
 async function buildAttachments(event) {
   const blocks = await statusBlocks(event);
 
@@ -28,6 +38,9 @@ async function buildAttachments(event) {
   ];
 }
 
+/**
+ * @param {EventBridgeEvent<"CodeBuild Build State Change", *>} event
+ */
 export const handler = async (event) => {
   console.log(JSON.stringify(event));
 
@@ -37,12 +50,12 @@ export const handler = async (event) => {
     new PutEventsCommand({
       Entries: [
         {
-          Source: 'org.prx.ci',
-          DetailType: 'Slack Message Relay Message Payload',
+          Source: "org.prx.ci",
+          DetailType: "Slack Message Relay Message Payload",
           Detail: JSON.stringify({
-            channel: 'G5C36JDUY', // #ops-build
-            username: 'AWS CodeBuild',
-            icon_emoji: ':ops-codebuild:',
+            channel: "G5C36JDUY", // #ops-build
+            username: "AWS CodeBuild",
+            icon_emoji: ":ops-codebuild:",
             attachments,
           }),
         },

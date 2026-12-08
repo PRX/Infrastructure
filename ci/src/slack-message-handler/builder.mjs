@@ -1,32 +1,45 @@
-// const github = require('./github');
-import { compareCommits } from './github.mjs';
-import regions from './regions.mjs';
+/** @import { EventBridgeEvent } from "aws-lambda" */
+/** @import { CodeBuildStateChangeDetail } from "./index.mjs" */
 
+import { compareCommits } from "./github.mjs";
+import regions from "./regions.mjs";
+
+/**
+ * @param {string} accountId
+ * @param {string} url
+ * @returns {string}
+ */
 function deepLink(accountId, url) {
-  const deepLinkRoleName = 'AdministratorAccess';
+  const deepLinkRoleName = "AdministratorAccess";
 
   const urlEncodedUrl = encodeURIComponent(url);
   return `https://d-906713e952.awsapps.com/start/#/console?account_id=${accountId}&role_name=${deepLinkRoleName}&destination=${urlEncodedUrl}`;
 }
 
+/**
+ * @param {EventBridgeEvent<"CodeBuild Build State Change", CodeBuildStateChangeDetail>} event
+ */
 function codebuildUrl(event) {
   const region = event.region;
   const accountId = event.account;
-  const project = event.detail['project-name'];
-  const uuid = event.detail['build-id'].split('/')[1].split(':')[1];
+  const project = event.detail["project-name"];
+  const uuid = event.detail["build-id"].split("/")[1].split(":")[1];
 
   const codeBuildUrl = `https://${region}.console.aws.amazon.com/codesuite/codebuild/${accountId}/projects/${project}/build/${project}%3A${uuid}?region=${region}`;
 
   return deepLink(accountId, codeBuildUrl);
 }
 
+/**
+ * @param {EventBridgeEvent<"CodeBuild Build State Change", CodeBuildStateChangeDetail>} event
+ */
 export async function statusBlocks(event) {
   const blox = [];
 
-  const info = event.detail['additional-information'];
+  const info = event.detail["additional-information"];
 
-  const envVars = info.environment['environment-variables'];
-  const exportedEnvVars = info['exported-environment-variables'] || [];
+  const envVars = info.environment["environment-variables"];
+  const exportedEnvVars = info["exported-environment-variables"] || [];
 
   // Combine all envionment variables into a single key-value object (rather
   // than multiple arrays of objects)
@@ -44,10 +57,10 @@ export async function statusBlocks(event) {
   const targetArch = allEnvVars.PRX_TARGET_ARCHITECTURE;
 
   const verb = {
-    IN_PROGRESS: 'Building',
-    SUCCEEDED: 'Built',
-    FAILED: 'Failed to build',
-    STOPPED: 'Stopped building',
+    IN_PROGRESS: "Building",
+    SUCCEEDED: "Built",
+    FAILED: "Failed to build",
+    STOPPED: "Stopped building",
   };
 
   // e.g.,
@@ -57,7 +70,7 @@ export async function statusBlocks(event) {
   const regionNickname = regions(process.env.AWS_REGION);
   const line1 = [
     `${regionNickname} » <${codebuildUrl(event)}|${
-      verb[event.detail['build-status']]
+      verb[event.detail["build-status"]]
     }>`,
     targetArch,
     ownerAndRepo,
@@ -71,7 +84,8 @@ export async function statusBlocks(event) {
   // For IN PROGRESS pushes, include the pushed commits
   // For PRs include the title and action (ready_for_review, etc)
 
-  let moreLines = [];
+  /** @type {string[]} */
+  const moreLines = [];
 
   // For builds with ECR artifacts, link to the images in ECR
   if (allEnvVars.PRX_SPIRE_ECR_PKG_PARAMETERS) {
@@ -79,7 +93,7 @@ export async function statusBlocks(event) {
     // "MY_APP=/ssm/parameter/path", or
     // "MY_APP=/ssm/parameter/path;APP_TWO=/some/path"
     const raw = allEnvVars.PRX_SPIRE_ECR_PKG_PARAMETERS;
-    const labeledPaths = raw.split(';');
+    const labeledPaths = raw.split(";");
 
     // For each label=parameter(s) entry, get the envar that matches the
     // label, whose value will be a Docker image+tag
@@ -87,7 +101,7 @@ export async function statusBlocks(event) {
       // labeledPath will be like:
       // "MY_APP=/ssm/parameter/path", or
       // "MY_APP=/ssm/parameter/path,/another/ssm/path"
-      const parts = labeledPath.split('=');
+      const parts = labeledPath.split("=");
 
       if (parts.length === 2) {
         // e.g., "MY_APP"
@@ -107,7 +121,7 @@ export async function statusBlocks(event) {
           const accountId = event.account;
           // The ECR repository name, like:
           // github/prx/my-app
-          const repoName = imageName.split(':')[0];
+          const repoName = imageName.split(":")[0];
           // The image tag (truncated), like
           // 165df6a
           const tag = imageName
@@ -131,7 +145,7 @@ export async function statusBlocks(event) {
     // "MY_APP=/ssm/parameter/path", or
     // "MY_APP=/ssm/parameter/path;APP_TWO=/some/path"
     const raw = allEnvVars.PRX_SPIRE_S3_PKG_PARAMETERS;
-    const labeledPaths = raw.split(';');
+    const labeledPaths = raw.split(";");
 
     // For each label=parameter(s) entry, get the envar that matches the
     // label, whose value will be an S3 object name
@@ -139,7 +153,7 @@ export async function statusBlocks(event) {
       // labeledPath will be like:
       // "MY_APP=/ssm/parameter/path", or
       // "MY_APP=/ssm/parameter/path,/another/ssm/path"
-      const parts = labeledPath.split('=');
+      const parts = labeledPath.split("=");
 
       if (parts.length === 2) {
         // e.g., "MY_APP"
@@ -165,8 +179,8 @@ export async function statusBlocks(event) {
 
   // For default branch pushes, include a list of commits
   if (!pr) {
-    const beforeSha = allEnvVars['PRX_GITHUB_BEFORE'];
-    const afterSha = allEnvVars['PRX_GITHUB_AFTER'];
+    const beforeSha = allEnvVars["PRX_GITHUB_BEFORE"];
+    const afterSha = allEnvVars["PRX_GITHUB_AFTER"];
     const resp = await compareCommits(ownerAndRepo, beforeSha, afterSha);
 
     if (resp?.commits?.length > 0) {
@@ -197,12 +211,12 @@ export async function statusBlocks(event) {
     );
   }
 
-  let text = [`*${line1.join(' ')}*`, moreLines.join('\n')].join('\n');
+  let text = [`*${line1.join(" ")}*`, moreLines.join("\n")].join("\n");
 
   // If the total text length is greater than 3000, remove links to try to
   // get below the limit
   if (text.length > 3000) {
-    text = text.replace(/<.+?\|(.+?)>/g, '$1');
+    text = text.replace(/<.+?\|(.+?)>/g, "$1");
   }
 
   // If the text is still too long, brute force it down to 3000 characters
@@ -211,9 +225,9 @@ export async function statusBlocks(event) {
   }
 
   blox.push({
-    type: 'section',
+    type: "section",
     text: {
-      type: 'mrkdwn',
+      type: "mrkdwn",
       text,
     },
   });

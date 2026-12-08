@@ -16,9 +16,9 @@
  * staging environment.)
  */
 
-import { SSMClient, PutParameterCommand } from '@aws-sdk/client-ssm';
+import { PutParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 
-const ssm = new SSMClient({ apiVersion: '2014-11-06' });
+const ssm = new SSMClient();
 
 /**
  * Updates a Parameter Store parameter with the given value, if the parameter
@@ -27,13 +27,13 @@ const ssm = new SSMClient({ apiVersion: '2014-11-06' });
  * @param {string} parameterValue
  */
 async function updateSsmParameter(parameterName, parameterValue) {
-  if (parameterName.startsWith('/prx/stag/Spire/')) {
+  if (parameterName.startsWith("/prx/stag/Spire/")) {
     console.log(`Setting: ${parameterName} = ${parameterValue}`);
     await ssm.send(
       new PutParameterCommand({
         Name: parameterName,
         Value: parameterValue,
-        Type: 'String',
+        Type: "String",
         Overwrite: true,
       }),
     );
@@ -50,13 +50,13 @@ async function updateParameters(environmentVariables, environmentVariableName) {
     // "MY_APP=/ssm/parameter/path", or
     // "MY_APP=/ssm/parameter/path;APP_TWO=/some/path"
     const raw = environmentVariables[environmentVariableName];
-    const images = raw.split(';');
+    const images = raw.split(";");
 
     for (const image of images) {
       // image will be like:
       // "MY_APP=/ssm/parameter/path", or
       // "MY_APP=/ssm/parameter/path,/another/ssm/path"
-      const parts = image.split('=');
+      const parts = image.split("=");
 
       if (parts.length === 2) {
         // e.g., "MY_APP"
@@ -64,7 +64,7 @@ async function updateParameters(environmentVariables, environmentVariableName) {
         // e.g., "/ssm/parameter/path,/another/ssm/path"
         const parameterNamesList = parts[1];
 
-        const parameterNames = parameterNamesList.split(',');
+        const parameterNames = parameterNamesList.split(",");
 
         for (const parameterName of parameterNames) {
           // parameterName is the name of a Parameter Store parameter that
@@ -87,18 +87,18 @@ export const handler = async (event) => {
   console.log(JSON.stringify(event));
 
   const eventDetail = event.detail;
-  const info = eventDetail['additional-information'];
+  const info = eventDetail["additional-information"];
 
   // Combine the build's passed-in environment variables and any explicitly
   // exported environment variables (which may have been defined as part of the
   // build, but not passed in when the build started).
   const allEnvars = {};
 
-  for (const envar of info.environment['environment-variables'] || []) {
+  for (const envar of info.environment["environment-variables"] || []) {
     allEnvars[envar.name] = envar.value;
   }
 
-  for (const envar of info['exported-environment-variables'] || []) {
+  for (const envar of info["exported-environment-variables"] || []) {
     allEnvars[envar.name] = envar.value;
   }
 
@@ -109,14 +109,14 @@ export const handler = async (event) => {
   // Do **not** match on PRX_CI_PRERELEASE. The purpose of that flag is to skip
   // parameter updates _even if_ artifacts have been published.
   if (
-    allEnvars.PRX_CI_PUBLISH === 'true' &&
-    eventDetail['build-status'] === 'SUCCEEDED'
+    allEnvars.PRX_CI_PUBLISH === "true" &&
+    eventDetail["build-status"] === "SUCCEEDED"
   ) {
     console.log(
-      'Artifacts were published for this build. Checking for parameters to update.',
+      "Artifacts were published for this build. Checking for parameters to update.",
     );
 
-    await updateParameters(allEnvars, 'PRX_SPIRE_ECR_PKG_PARAMETERS');
-    await updateParameters(allEnvars, 'PRX_SPIRE_S3_PKG_PARAMETERS');
+    await updateParameters(allEnvars, "PRX_SPIRE_ECR_PKG_PARAMETERS");
+    await updateParameters(allEnvars, "PRX_SPIRE_S3_PKG_PARAMETERS");
   }
 };

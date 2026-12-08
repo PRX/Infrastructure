@@ -11,16 +11,15 @@
  * (push, pull_request, etc).
  */
 
-import { createHmac } from 'node:crypto';
+import { createHmac } from "node:crypto";
 import {
   EventBridgeClient,
   PutEventsCommand,
-} from '@aws-sdk/client-eventbridge';
+} from "@aws-sdk/client-eventbridge";
 
-const eventbridge = new EventBridgeClient({ apiVersion: '2015-10-07' });
+const eventbridge = new EventBridgeClient();
 
-/** @typedef { import('aws-lambda').APIGatewayProxyStructuredResultV2 } APIGatewayProxyStructuredResultV2 */
-/** @typedef { import('aws-lambda').APIGatewayProxyEventV2 } APIGatewayProxyEventV2 */
+/** @import {APIGatewayProxyStructuredResultV2, APIGatewayProxyEventV2} from "aws-lambda" */
 
 /** @type {APIGatewayProxyStructuredResultV2} */
 const OK_RESPONSE = { statusCode: 200 };
@@ -31,27 +30,27 @@ const OK_RESPONSE = { statusCode: 200 };
  * @throws GitHub webhook validation error
  */
 export const handler = async (event) => {
-  const githubSignature = event.headers['x-hub-signature'].split('=')[1];
+  const githubSignature = event.headers["x-hub-signature"].split("=")[1];
 
   console.log(`Checking event signature: ${githubSignature}`);
 
   const key = process.env.GITHUB_WEBHOOK_SECRET;
   const data = event.body;
-  const check = createHmac('sha1', key).update(data).digest('hex');
+  const check = createHmac("sha1", key).update(data).digest("hex");
 
   if (githubSignature !== check) {
-    throw new Error('Invalid signature!');
+    throw new Error("Invalid signature!");
   }
 
-  console.log(`Handling event: ${event.headers['x-github-event']}`);
+  console.log(`Handling event: ${event.headers["x-github-event"]}`);
   const body = event.isBase64Encoded
-    ? Buffer.from(event.body, 'base64').toString('utf-8')
+    ? Buffer.from(event.body, "base64").toString("utf-8")
     : event.body;
 
   console.log(body);
 
-  switch (event.headers['x-github-event']) {
-    case 'ping':
+  switch (event.headers["x-github-event"]) {
+    case "ping":
       // Blackhole `ping` events
       break;
     default:
@@ -60,8 +59,8 @@ export const handler = async (event) => {
           Entries: [
             {
               Detail: body,
-              DetailType: event.headers['x-github-event'],
-              Source: 'org.prx.ci.github-webhook',
+              DetailType: event.headers["x-github-event"],
+              Source: "org.prx.ci.github-webhook",
             },
           ],
         }),

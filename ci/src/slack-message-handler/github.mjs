@@ -1,38 +1,44 @@
-import { request } from 'node:https';
+import { request } from "node:https";
 
-// https://docs.github.com/en/rest/commits/commits#compare-two-commits
-// Returns information comparing two commits for a given repository
+/**
+ * https://docs.github.com/en/rest/commits/commits#compare-two-commits
+ * Returns information comparing two commits for a given repository
+ * @param {string} ownerAndRepo
+ * @param {string} before
+ * @param {string} after
+ * @returns
+ */
 export async function compareCommits(ownerAndRepo, before, after) {
   return new Promise((resolve, reject) => {
     const gitHubToken = process.env.GITHUB_ACCESS_TOKEN;
 
     if (
-      before === '0000000000000000000000000000000000000000' ||
-      after === '0000000000000000000000000000000000000000'
+      before === "0000000000000000000000000000000000000000" ||
+      after === "0000000000000000000000000000000000000000"
     ) {
       resolve({});
     }
 
     const options = {
-      host: 'api.github.com',
+      host: "api.github.com",
       path: `/repos/${ownerAndRepo}/compare/${before}...${after}?per_page=16`,
-      method: 'GET',
+      method: "GET",
       headers: {
-        Accept: 'application/vnd.github.v3+json',
+        Accept: "application/vnd.github.v3+json",
         Authorization: `token ${gitHubToken}`,
-        'User-Agent': 'PRX/CI (slack-message-handler)',
-        'Content-Length': Buffer.byteLength(''),
+        "User-Agent": "PRX/CI (slack-message-handler)",
+        "Content-Length": Buffer.byteLength(""),
       },
     };
 
     const req = request(options, (res) => {
-      res.setEncoding('utf8');
+      res.setEncoding("utf8");
 
-      let json = '';
-      res.on('data', (chunk) => {
+      let json = "";
+      res.on("data", (chunk) => {
         json += chunk;
       });
-      res.on('end', () => {
+      res.on("end", () => {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           resolve(JSON.parse(json));
         } else {
@@ -42,9 +48,9 @@ export async function compareCommits(ownerAndRepo, before, after) {
     });
 
     // Generic request error handling
-    req.on('error', (e) => reject(e));
+    req.on("error", (e) => reject(e));
 
-    req.write('');
+    req.write("");
     req.end();
   });
 }
