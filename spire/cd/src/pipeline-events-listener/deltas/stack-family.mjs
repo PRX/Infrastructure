@@ -1,7 +1,11 @@
-/** @typedef {import('@aws-sdk/client-cloudformation').Stack} Stack */
+/** @import { Stack } from "@aws-sdk/client-cloudformation" */
 
-const { CloudFormation } = require('@aws-sdk/client-cloudformation');
-const { StandardRetryStrategy } = require('@aws-sdk/middleware-retry');
+import {
+  CloudFormationClient,
+  DescribeStacksCommand,
+  ListStackResourcesCommand,
+} from "@aws-sdk/client-cloudformation";
+import { StandardRetryStrategy } from "@aws-sdk/middleware-retry";
 
 const MAXIMUM_ATTEMPTS = 6;
 const MAXIMUM_RETRY_DELAY = 10000;
@@ -14,36 +18,41 @@ const customRetryStrategy = new StandardRetryStrategy(
       ),
   },
 );
-const cloudformation = new CloudFormation({
-  apiVersion: '2010-05-15',
+const cloudformation = new CloudFormationClient({
   maxAttempts: MAXIMUM_ATTEMPTS,
   retryStrategy: customRetryStrategy,
 });
 
 /**
+ * Returns an array containing the given stack and all of its descendents
  * @param {string} stackName
  * @returns {Promise<Stack[]>}
  */
-async function stackFamily(stackName) {
+export default async function stackFamily(stackName) {
+  /** @type {Stack[]} */
   const stacks = [];
 
   // Get the details of just the given stack
-  const stackResp = await cloudformation.describeStacks({
-    StackName: stackName,
-  });
+  const stackResp = await cloudformation.send(
+    new DescribeStacksCommand({
+      StackName: stackName,
+    }),
+  );
   const stack = stackResp.Stacks[0];
 
   // Add the stack details for given stack to the array
   stacks.push(stack);
 
   // Query all the resources in the given stack..
-  const resourceList = await cloudformation.listStackResources({
-    StackName: stack.StackId,
-  });
+  const resourceList = await cloudformation.send(
+    new ListStackResourcesCommand({
+      StackName: stack.StackId,
+    }),
+  );
   // ...and look for any child CloudFormation stacks
   const resourceSummaries = resourceList.StackResourceSummaries;
   const nestedStackSummaries = resourceSummaries.filter(
-    (r) => r.ResourceType === 'AWS::CloudFormation::Stack',
+    (r) => r.ResourceType === "AWS::CloudFormation::Stack",
   );
 
   // Then recursively look for more descendents in those child stacks
@@ -56,5 +65,3 @@ async function stackFamily(stackName) {
 
   return stacks;
 }
-
-module.exports = stackFamily;

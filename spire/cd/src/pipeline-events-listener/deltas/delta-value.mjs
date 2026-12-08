@@ -1,6 +1,7 @@
 /**
- * @typedef {import('@aws-sdk/client-cloudformation').Parameter["ParameterKey"]} ParameterKey
- * @typedef {import('@aws-sdk/client-cloudformation').Parameter["ParameterValue"]} ParameterValue
+ * @import { Parameter } from '@aws-sdk/client-cloudformation'
+ * @typedef {Parameter["ParameterKey"]} ParameterKey
+ * @typedef {Parameter["ParameterValue"]} ParameterValue
  */
 
 /**
@@ -19,25 +20,25 @@
  * @param {Boolean} noLinks
  * @returns {String}
  */
-module.exports = function (key, value, noLinks = false) {
-  if (value === '') {
-    return '(Empty string)';
+export default function (key, value, noLinks = false) {
+  if (value === "") {
+    return "(Empty string)";
   }
 
   if (!value) {
-    return '❌';
+    return "❌";
   }
 
   // The InfrastructureGitCommit parameter value is a just a commit hash,
   // so it is handled explicitly
-  if (key === 'InfrastructureGitCommit') {
+  if (key === "InfrastructureGitCommit") {
     const url = `https://github.com/PRX/Infrastructure/commit/${value}`;
     return `\`<${url}|${value.slice(0, 7)}>\``;
   }
 
   // Check if the value looks anything like:
   // github/org-name/repo-name/1234567890123456789012345678901234567890
-  const gitHubMatch = value.match(/github\/(.*\/.*)[:\/]([0-9a-f]{40})/i);
+  const gitHubMatch = value.match(/github\/(.*\/.*)[:/]([0-9a-f]{40})/i);
   if (gitHubMatch) {
     const repo = gitHubMatch[1];
     const commit = gitHubMatch[2];
@@ -49,4 +50,4 @@ module.exports = function (key, value, noLinks = false) {
   }
 
   return `\`${value}\``;
-};
+}

@@ -5,27 +5,24 @@
  * to approve or reject the release.
  */
 
-/**
- * @typedef { import('aws-lambda').SNSEvent } SNSEvent
- * @typedef { import('@slack/web-api').ChatPostMessageArguments } ChatPostMessageArguments
- * @typedef { import('@slack/web-api').MessageAttachment } MessageAttachment
- * @typedef {import('@aws-sdk/client-codepipeline').PutApprovalResultInput} PutApprovalResultInput
- * @typedef {import('@aws-sdk/client-codepipeline').ApprovalResult} ApprovalResult
- */
+/** @import { SNSEvent } from "aws-lambda" */
+/** @import { ChatPostMessageArguments, MessageAttachment } from "@slack/web-api" */
+/** @import { ApprovalResult, PutApprovalResultInput } from "@aws-sdk/client-codepipeline" */
+/** @import { CodePipelineApprovalCustomData, CodePipelineApprovalNotification } from "./types.mjs" */
 
-const {
+import { CodePipeline } from "@aws-sdk/client-codepipeline";
+import {
   EventBridgeClient,
   PutEventsCommand,
-} = require('@aws-sdk/client-eventbridge');
-const { CodePipeline } = require('@aws-sdk/client-codepipeline');
-const regions = require('./etc/regions');
-const urls = require('./etc/urls');
-const pipelineNames = require('./etc/pipeline-names');
-const deltas = require('./deltas/deltas');
-const { emoji } = require('./etc/execution-emoji');
+} from "@aws-sdk/client-eventbridge";
+import { report as deltasReport } from "./deltas/deltas.mjs";
+import emoji from "./etc/execution-emoji.mjs";
+import pipelineNames from "./etc/pipeline-names.mjs";
+import regions from "./etc/regions.mjs";
+import { executionConsoleUrl } from "./etc/urls.mjs";
 
-const eventbridge = new EventBridgeClient({ apiVersion: '2015-10-07' });
-const codepipeline = new CodePipeline({ apiVersion: '2015-07-09' });
+const eventbridge = new EventBridgeClient();
+const codepipeline = new CodePipeline();
 
 /**
  * Constructs a Slack message payload with information about stack parameter
@@ -53,9 +50,9 @@ async function buildMessage(approvalNotification) {
     actionName: approval.actionName,
     token: approval.token,
     result: {
-      // @ts-ignore
-      status: '',
-      summary: '',
+      // @ts-expect-error
+      status: "",
+      summary: "",
     },
   };
 
@@ -66,9 +63,9 @@ async function buildMessage(approvalNotification) {
 
   // These get Object.assigned below to the approvalParams
   /** @type {ApprovalResult} */
-  const approvedResult = { status: 'Approved', summary: summaryData };
+  const approvedResult = { status: "Approved", summary: summaryData };
   /** @type {ApprovalResult} */
-  const rejectedResult = { status: 'Rejected', summary: summaryData };
+  const rejectedResult = { status: "Rejected", summary: summaryData };
 
   const region = process.env.AWS_REGION;
   const pipeline = approval.pipelineName;
@@ -76,17 +73,17 @@ async function buildMessage(approvalNotification) {
 
   const regionNickname = regions(region);
   const pipelineNickname = pipelineNames(pipeline);
-  const pipelineUrl = urls.executionConsoleUrl(region, pipeline, execId);
-  const deepLinkRoleName = 'AdministratorAccess';
+  const pipelineUrl = executionConsoleUrl(region, pipeline, execId);
+  const deepLinkRoleName = "AdministratorAccess";
   const urlEncodedPipelineUrl = encodeURIComponent(pipelineUrl);
   const deepPipelineUrl = `https://d-906713e952.awsapps.com/start/#/console?account_id=${AccountId}&role_name=${deepLinkRoleName}&destination=${urlEncodedPipelineUrl}`;
   const icon = emoji(execId);
   const header = [
     `*<${deepPipelineUrl}|${regionNickname} » ${pipelineNickname}>*`,
     `*Execution ID:* \`${execId}\` ${icon}`,
-  ].join('\n');
+  ].join("\n");
 
-  const report = await deltas.report(StackName, ChangeSetName);
+  const report = await deltasReport(StackName, ChangeSetName);
 
   // If the change set has no meaningful parameter deltas it is automatically
   // rejected
@@ -97,8 +94,8 @@ async function buildMessage(approvalNotification) {
       actionName: approval.actionName,
       token: approval.token,
       result: {
-        status: 'Rejected',
-        summary: 'Automatically rejected no op',
+        status: "Rejected",
+        summary: "Automatically rejected no op",
       },
     });
   }
@@ -113,7 +110,7 @@ async function buildMessage(approvalNotification) {
   /** @type {MessageAttachment[]} */
   const attachments = [
     {
-      color: '#0a4a74',
+      color: "#0a4a74",
       fallback: `${regionNickname} ${pipelineNickname} Approve the production change set deltas`,
       blocks: [],
     },
@@ -122,20 +119,20 @@ async function buildMessage(approvalNotification) {
   // Always include the header and the status
   attachments[0].blocks.push(
     {
-      type: 'section',
+      type: "section",
       text: {
-        type: 'mrkdwn',
+        type: "mrkdwn",
         text: header,
       },
     },
     {
-      type: 'section',
+      type: "section",
       text: {
-        type: 'mrkdwn',
+        type: "mrkdwn",
         text:
           report.allowedDeltaCount > 0
-            ? 'Production stack change set has been created, and needs approval.'
-            : 'Production stack change set has been automatically rejected.',
+            ? "Production stack change set has been created, and needs approval."
+            : "Production stack change set has been automatically rejected.",
       },
     },
   );
@@ -144,63 +141,63 @@ async function buildMessage(approvalNotification) {
   // otherwise skip it
   if (report.allowedDeltaCount > 0) {
     attachments[0].blocks.push({
-      type: 'actions',
+      type: "actions",
       elements: [
         {
-          type: 'button',
+          type: "button",
           text: {
-            type: 'plain_text',
-            text: 'Approve',
+            type: "plain_text",
+            text: "Approve",
             emoji: true,
           },
-          style: 'primary',
+          style: "primary",
           value: JSON.stringify(
             Object.assign(approvalParams, { result: approvedResult }),
           ),
-          action_id: 'codepipeline-approval_approve-deploy',
+          action_id: "codepipeline-approval_approve-deploy",
           confirm: {
             title: {
-              type: 'plain_text',
-              text: 'Production Deploy Approval',
+              type: "plain_text",
+              text: "Production Deploy Approval",
             },
             text: {
-              type: 'mrkdwn',
-              text: 'Are you sure you want to approve this CloudFormation change set for the production stack? Approval will trigger an immediate update to the production stack!',
+              type: "mrkdwn",
+              text: "Are you sure you want to approve this CloudFormation change set for the production stack? Approval will trigger an immediate update to the production stack!",
             },
             confirm: {
-              type: 'plain_text',
-              text: 'Approve',
+              type: "plain_text",
+              text: "Approve",
             },
             deny: {
-              type: 'plain_text',
-              text: 'Cancel',
+              type: "plain_text",
+              text: "Cancel",
             },
           },
         },
         {
-          type: 'button',
+          type: "button",
           text: {
-            type: 'plain_text',
-            text: 'Approve with notes',
+            type: "plain_text",
+            text: "Approve with notes",
             emoji: true,
           },
           value: JSON.stringify(
             Object.assign(approvalParams, { result: approvedResult }),
           ),
-          action_id: 'codepipeline-approval_annotate-deploy',
+          action_id: "codepipeline-approval_annotate-deploy",
         },
         {
-          type: 'button',
+          type: "button",
           text: {
-            type: 'plain_text',
-            text: 'Reject',
+            type: "plain_text",
+            text: "Reject",
             emoji: true,
           },
-          style: 'danger',
+          style: "danger",
           value: JSON.stringify(
             Object.assign(approvalParams, { result: rejectedResult }),
           ),
-          action_id: 'codepipeline-approval_reject-deploy',
+          action_id: "codepipeline-approval_reject-deploy",
         },
       ],
     });
@@ -209,20 +206,20 @@ async function buildMessage(approvalNotification) {
   // Always include the other information
   attachments[0].blocks.push(
     {
-      type: 'divider',
+      type: "divider",
     },
     {
-      type: 'section',
+      type: "section",
       text: {
-        type: 'mrkdwn',
+        type: "mrkdwn",
         text: report.text,
       },
     },
     {
-      type: 'context',
+      type: "context",
       elements: [
         {
-          type: 'mrkdwn',
+          type: "mrkdwn",
           text: `${report.hiddenDeltaCount} deltas were hidden. ${report.rawDeltaCount} parameters were unchanged or ignored.`,
         },
       ],
@@ -230,8 +227,8 @@ async function buildMessage(approvalNotification) {
   );
 
   return {
-    username: 'AWS CodePipeline',
-    icon_emoji: ':ops-codepipeline:',
+    username: "AWS CodePipeline",
+    icon_emoji: ":ops-codepipeline:",
     channel: `#ops-deploys-${approvalNotification.region}`,
     attachments,
   };
@@ -242,9 +239,8 @@ async function buildMessage(approvalNotification) {
  * pending CodePipeline deploy action, with interactive buttons to approve or
  * reject the deploy.
  * @param {SNSEvent} event
- * @returns {Promise<void>}
  */
-exports.handler = async (event) => {
+export const handler = async (event) => {
   console.log(JSON.stringify(event));
 
   /** @type {CodePipelineApprovalNotification} */
@@ -256,8 +252,8 @@ exports.handler = async (event) => {
     new PutEventsCommand({
       Entries: [
         {
-          Source: 'org.prx.spire-cd',
-          DetailType: 'Slack Message Relay Message Payload',
+          Source: "org.prx.spire-cd",
+          DetailType: "Slack Message Relay Message Payload",
           Detail: JSON.stringify(slackMessage),
         },
       ],

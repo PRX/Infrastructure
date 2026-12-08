@@ -1,7 +1,7 @@
-/** @typedef {import('@aws-sdk/client-cloudformation').DescribeChangeSetOutput} DescribeChangeSetOutput */
+/** @import { DescribeChangeSetOutput } from "@aws-sdk/client-cloudformation" */
 
-const { CloudFormation } = require('@aws-sdk/client-cloudformation');
-const { StandardRetryStrategy } = require('@aws-sdk/middleware-retry');
+const { CloudFormation } = require("@aws-sdk/client-cloudformation");
+const { StandardRetryStrategy } = require("@aws-sdk/middleware-retry");
 
 const MAXIMUM_ATTEMPTS = 6;
 const MAXIMUM_RETRY_DELAY = 10000;
@@ -16,7 +16,6 @@ const customRetryStrategy = new StandardRetryStrategy(
 );
 
 const cloudformation = new CloudFormation({
-  apiVersion: '2010-05-15',
   maxAttempts: MAXIMUM_ATTEMPTS,
   retryStrategy: customRetryStrategy,
 });
@@ -26,7 +25,8 @@ const cloudformation = new CloudFormation({
  * @param {string} changeSetName
  * @returns {Promise<DescribeChangeSetOutput[]>}
  */
-async function changeSetFamily(stackName, changeSetName) {
+export default async function changeSetFamily(stackName, changeSetName) {
+  /** @type {DescribeChangeSetOutput[]} */
   const changeSets = [];
 
   // Get the details of just the given change set
@@ -58,5 +58,3 @@ async function changeSetFamily(stackName, changeSetName) {
 
   return changeSets;
 }
-
-module.exports = changeSetFamily;

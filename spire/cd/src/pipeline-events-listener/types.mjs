@@ -1,3 +1,5 @@
+/** @import { EventBridgeEvent } from "aws-lambda" */
+
 /**
  * The payload develired as JSON data within an SNS message from a CodePipeline
  * manual approval action
@@ -78,3 +80,39 @@
  * An array of parameter deltas
  * @typedef {ParameterDelta[]} ParameterDeltas
  */
+
+/**
+ * @typedef {Object} CodePipelinePipelineExecutionStateChangeDetail
+ * @property {string} pipeline
+ * @property {string} stage
+ * @property {"STARTED"|"SUCCEEDED"|"FAILED"} state
+ */
+
+/**
+ * @typedef {Object} CodePipelineStageExecutionStateChangeDetail
+ * @property {string} pipeline
+ * @property {string} stage
+ * @property {"STARTED"|"SUCCEEDED"|"FAILED"} state
+ */
+
+/**
+ * @typedef {Object} CodePipelineActionExecutionStateChangeDetail
+ * @property {string} pipeline
+ * @property {string} stage
+ * @property {string} action
+ * @property {"STARTED"|"SUCCEEDED"|"FAILED"} state
+ */
+
+/**
+ * @typedef {Object} DeltasReport
+ * @property {string} text
+ * @property {number} allowedDeltaCount
+ * @property {number} hiddenDeltaCount
+ * @property {number} rawDeltaCount
+ */
+
+/** @typedef {EventBridgeEvent<"CodePipeline Action Execution State Change", CodePipelineActionExecutionStateChangeDetail>} CodePipelineActionEvent */
+/** @typedef {EventBridgeEvent<"CodePipeline Stage Execution State Change", CodePipelineStageExecutionStateChangeDetail>} CodePipelineStageEvent */
+/** @typedef {EventBridgeEvent<"CodePipeline Pipeline Execution State Change", CodePipelinePipelineExecutionStateChangeDetail>} CodePipelinePipelineEvent */
+
+/** @typedef {CodePipelineActionEvent | CodePipelineStageEvent | CodePipelinePipelineEvent} CodePipelineEvent */

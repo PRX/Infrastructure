@@ -1,6 +1,17 @@
-const { SSM } = require('@aws-sdk/client-ssm');
-const { CodePipeline } = require('@aws-sdk/client-codepipeline');
-const { StandardRetryStrategy } = require('@aws-sdk/middleware-retry');
+/** @import { CodePipelineEvent } from "aws-lambda" */
+/** @import { GetParametersByPathResult } from "@aws-sdk/client-ssm" */
+
+import {
+  CodePipelineClient,
+  PutJobFailureResultCommand,
+  PutJobSuccessResultCommand,
+} from "@aws-sdk/client-codepipeline";
+import {
+  GetParametersByPathCommand,
+  PutParameterCommand,
+  SSMClient,
+} from "@aws-sdk/client-ssm";
+import { StandardRetryStrategy } from "@aws-sdk/middleware-retry";
 
 const MAXIMUM_ATTEMPTS = 6;
 const MAXIMUM_RETRY_DELAY = 10000;
@@ -14,52 +25,46 @@ const customRetryStrategy = new StandardRetryStrategy(
   },
 );
 
-const ssm = new SSM({
-  apiVersion: '2014-11-06',
+const ssm = new SSMClient({
   maxAttempts: MAXIMUM_ATTEMPTS,
   retryStrategy: customRetryStrategy,
 });
-const codepipeline = new CodePipeline({ apiVersion: '2015-07-09' });
+const codepipeline = new CodePipelineClient();
 
 /**
  * Recursively pages through all Parameter Store parameters under a given path
  * @param {string} path
+ * @param {string} [nextToken]
+ * @returns {Promise<GetParametersByPathResult>}
  */
 async function getAllParametersByPath(path, nextToken) {
-  return new Promise((resolve, reject) => {
-    const params = {
-      Path: path,
-      Recursive: true,
-      ...(nextToken && { NextToken: nextToken }),
-    };
+  const params = {
+    Path: path,
+    Recursive: true,
+    ...(nextToken && { NextToken: nextToken }),
+  };
 
-    ssm.getParametersByPath(params, async (error, data) => {
-      if (error) {
-        reject(error);
-      } else {
-        const results = { Parameters: [] };
-        results.Parameters.push(...data.Parameters);
+  /** @type {GetParametersByPathResult} */
+  const results = { Parameters: [] };
 
-        if (data.NextToken) {
-          try {
-            const more = await getAllParametersByPath(path, data.NextToken);
+  const data = await ssm.send(new GetParametersByPathCommand(params));
+  results.Parameters.push(...data.Parameters);
 
-            if (more) {
-              results.Parameters.push(...more.Parameters);
-            }
-          } catch (error) {
-            reject(error);
-          }
-        }
+  if (data.NextToken) {
+    const more = await getAllParametersByPath(path, data.NextToken);
+    if (more) {
+      results.Parameters.push(...more.Parameters);
+    }
+  }
 
-        resolve(results);
-      }
-    });
-  });
+  return results;
 }
 
-exports.handler = async (event) => {
-  const job = event['CodePipeline.job'];
+/**
+ * @param {CodePipelineEvent} event
+ */
+export const handler = async (event) => {
+  const job = event["CodePipeline.job"];
 
   try {
     console.log(JSON.stringify(event));
@@ -71,14 +76,14 @@ exports.handler = async (event) => {
     const patterns = [/\/pkg\/docker-image-tag$/, /\/pkg\/s3-object-key$/];
 
     // Get all staging Spire parameters
-    const stagingParameters = await getAllParametersByPath('/prx/stag/Spire');
+    const stagingParameters = await getAllParametersByPath("/prx/stag/Spire");
     console.log(
       `Found ${stagingParameters.Parameters.length} staging parameters`,
     );
 
     // Get all production Spire parameters
     const productionParameters =
-      await getAllParametersByPath('/prx/prod/Spire');
+      await getAllParametersByPath("/prx/prod/Spire");
     console.log(
       `Found ${productionParameters.Parameters.length} production parameters`,
     );
@@ -104,7 +109,7 @@ exports.handler = async (event) => {
     for (const stagingPkgParameter of stagingPkgParameters) {
       const prodName = stagingPkgParameter.Name.replace(
         /^\/prx\/stag/,
-        '/prx/prod',
+        "/prx/prod",
       );
 
       // Find the current production parameter that matches this staging
@@ -120,24 +125,29 @@ exports.handler = async (event) => {
         console.log(`Promoting value for: ${prodName}`);
         console.log(`>> Old: ${productionPkgParameter?.Value}`);
         console.log(`>> New: ${stagingPkgParameter.Value}`);
-        await ssm.putParameter({
-          Name: prodName,
-          Overwrite: true,
-          Value: stagingPkgParameter.Value,
-          Type: 'String',
-        });
+        await ssm.send(
+          new PutParameterCommand({
+            Name: prodName,
+            Overwrite: true,
+            Value: stagingPkgParameter.Value,
+            Type: "String",
+          }),
+        );
       }
     }
 
-    await codepipeline.putJobSuccessResult({ jobId: job.id });
-  } catch (error) {
+    await codepipeline.send(new PutJobSuccessResultCommand({ jobId: job.id }));
+  } catch (e) {
+    const error = /** @type {Error} */ (e);
     console.error(error);
-    await codepipeline.putJobFailureResult({
-      jobId: job.id,
-      failureDetails: {
-        message: `${error.name}: ${error.message}`,
-        type: 'JobFailed',
-      },
-    });
+    await codepipeline.send(
+      new PutJobFailureResultCommand({
+        jobId: job.id,
+        failureDetails: {
+          message: `${error.name}: ${error.message}`,
+          type: "JobFailed",
+        },
+      }),
+    );
   }
 };

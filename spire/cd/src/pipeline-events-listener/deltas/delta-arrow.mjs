@@ -1,3 +1,5 @@
+/** @import { ParameterDelta } from "../types.mjs" */
+
 /**
  * Returns an arrow emoji that is shown when displaying a parameter value that
  * has changed. The arrow will be a link to a diff in GitHub for the before and
@@ -16,9 +18,9 @@
  * @param {Boolean} noLinks
  * @returns {String}
  */
-module.exports = function (parameterDelta, noLinks = false) {
+export default function (parameterDelta, noLinks = false) {
   if (noLinks) {
-    return '➡';
+    return "➡";
   }
 
   const parameterKey = parameterDelta.parameter;
@@ -27,17 +29,17 @@ module.exports = function (parameterDelta, noLinks = false) {
 
   // The InfrastructureGitCommit parameter value is a just a commit hash,
   // so it is handled explicitly
-  if (parameterKey === 'InfrastructureGitCommit') {
+  if (parameterKey === "InfrastructureGitCommit") {
     const url = `https://github.com/PRX/Infrastructure/compare/${beforeValue}...${afterValue}`;
     return `<${url}|➡>`;
   }
 
   if (beforeValue && afterValue) {
     const beforeGitHubMatch = beforeValue.match(
-      /github\/(.*\/.*)[:\/]([0-9a-f]{40})/i,
+      /github\/(.*\/.*)[:/]([0-9a-f]{40})/i,
     );
     const afterGitHubMatch = afterValue.match(
-      /github\/(.*\/.*)[:\/]([0-9a-f]{40})/i,
+      /github\/(.*\/.*)[:/]([0-9a-f]{40})/i,
     );
 
     if (beforeGitHubMatch && afterGitHubMatch) {
@@ -54,5 +56,5 @@ module.exports = function (parameterDelta, noLinks = false) {
     }
   }
 
-  return '➡';
-};
+  return "➡";
+}

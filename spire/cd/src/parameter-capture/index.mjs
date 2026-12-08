@@ -1,9 +1,19 @@
-/** @typedef {import('@aws-sdk/client-cloudformation').Stack} Stack */
+/** @import { Stack } from "@aws-sdk/client-cloudformation" */
+/** @import { Context, CodePipelineEvent } from "aws-lambda" */
 
-const { CloudFormation } = require('@aws-sdk/client-cloudformation');
-const { CodePipeline } = require('@aws-sdk/client-codepipeline');
-const { S3 } = require('@aws-sdk/client-s3');
-const { StandardRetryStrategy } = require('@aws-sdk/middleware-retry');
+import {
+  CloudFormationClient,
+  DescribeStacksCommand,
+  ListStackResourcesCommand,
+} from "@aws-sdk/client-cloudformation";
+import {
+  CodePipelineClient,
+  PutJobFailureResultCommand,
+  PutJobSuccessResultCommand,
+} from "@aws-sdk/client-codepipeline";
+import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+
+const { StandardRetryStrategy } = require("@aws-sdk/middleware-retry");
 
 const MAXIMUM_ATTEMPTS = 6;
 const MAXIMUM_RETRY_DELAY = 10000;
@@ -17,13 +27,12 @@ const customRetryStrategy = new StandardRetryStrategy(
   },
 );
 
-const cloudformation = new CloudFormation({
-  apiVersion: '2010-05-15',
+const cloudformation = new CloudFormationClient({
   maxAttempts: MAXIMUM_ATTEMPTS,
   retryStrategy: customRetryStrategy,
 });
-const codepipeline = new CodePipeline({ apiVersion: '2015-07-09' });
-const s3 = new S3({ apiVersion: '2006-03-01' });
+const codepipeline = new CodePipelineClient();
+const s3 = new S3Client();
 
 /**
  * Returns an array of all stacks that are related to some root stack through
@@ -33,18 +42,22 @@ const s3 = new S3({ apiVersion: '2006-03-01' });
  * @returns {Promise<Stack[]>}
  */
 async function getStackHierarchy(stackId) {
-  const stackDesc = await cloudformation.describeStacks({ StackName: stackId });
+  const stackDesc = await cloudformation.send(
+    new DescribeStacksCommand({ StackName: stackId }),
+  );
   // Start with an array containing only the root stack
   let stacks = stackDesc.Stacks;
 
   // Query all the resources in the given stack..
-  const resourceList = await cloudformation.listStackResources({
-    StackName: stackId,
-  });
+  const resourceList = await cloudformation.send(
+    new ListStackResourcesCommand({
+      StackName: stackId,
+    }),
+  );
   // ...and look for any child CloudFormation stacks
   const resourceSummaries = resourceList.StackResourceSummaries;
   const nestedStackSummaries = resourceSummaries.filter(
-    (r) => r.ResourceType === 'AWS::CloudFormation::Stack',
+    (r) => r.ResourceType === "AWS::CloudFormation::Stack",
   );
 
   // Then recursively look for more descendents in those child stacks
@@ -77,8 +90,13 @@ function getAllResolveParameters(stacks) {
     );
 }
 
-exports.handler = async (event, context) => {
-  const job = event['CodePipeline.job'];
+/**
+ *
+ * @param {CodePipelineEvent} event
+ * @param {Context} context
+ */
+export const handler = async (event, context) => {
+  const job = event["CodePipeline.job"];
 
   try {
     const rootStackName =
@@ -93,24 +111,31 @@ exports.handler = async (event, context) => {
     const iso8601 = new Date().toISOString();
     const key = `${rootStackName}/${iso8601}.json`;
 
-    await s3.putObject({
-      Bucket: process.env.INFRASTRUCTURE_SNAPSHOTS_BUCKET,
-      Key: key,
-      Body: JSON.stringify(resolvedParams),
-    });
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: process.env.INFRASTRUCTURE_SNAPSHOTS_BUCKET,
+        Key: key,
+        Body: JSON.stringify(resolvedParams),
+      }),
+    );
 
-    await codepipeline.putJobSuccessResult({
-      jobId: job.id,
-    });
-  } catch (error) {
+    await codepipeline.send(
+      new PutJobSuccessResultCommand({
+        jobId: job.id,
+      }),
+    );
+  } catch (e) {
+    const error = /** @type {Error} */ (e);
     console.error(error);
-    await codepipeline.putJobFailureResult({
-      jobId: job.id,
-      failureDetails: {
-        message: `${error.name}: ${error.message}`,
-        type: 'JobFailed',
-        externalExecutionId: context.invokeid,
-      },
-    });
+    await codepipeline.send(
+      new PutJobFailureResultCommand({
+        jobId: job.id,
+        failureDetails: {
+          message: `${error.name}: ${error.message}`,
+          type: "JobFailed",
+          externalExecutionId: context.awsRequestId,
+        },
+      }),
+    );
   }
 };
