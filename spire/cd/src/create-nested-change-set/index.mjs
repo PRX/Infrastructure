@@ -14,13 +14,22 @@ const customRetryStrategy = new StandardRetryStrategy(
   },
 );
 
-import { CloudFormation } from "@aws-sdk/client-cloudformation";
-import { CodePipeline } from "@aws-sdk/client-codepipeline";
+import {
+  CloudFormationClient,
+  CreateChangeSetCommand,
+  DeleteChangeSetCommand,
+  DescribeChangeSetCommand,
+} from "@aws-sdk/client-cloudformation";
+import {
+  CodePipelineClient,
+  PutJobFailureResultCommand,
+  PutJobSuccessResultCommand,
+} from "@aws-sdk/client-codepipeline";
 
-const cloudformation = new CloudFormation({
+const cloudformation = new CloudFormationClient({
   retryStrategy: customRetryStrategy,
 });
-const codepipeline = new CodePipeline();
+const codepipeline = new CodePipelineClient();
 
 /**
  * Publishes a Slack message to the relay SNS topic with information about a
@@ -53,46 +62,54 @@ export const handler = async (event) => {
 
     let existingChangeSet;
     try {
-      existingChangeSet = await cloudformation.describeChangeSet({
-        StackName: stackName,
-        ChangeSetName: changeSetName,
-      });
+      existingChangeSet = await cloudformation.send(
+        new DescribeChangeSetCommand({
+          StackName: stackName,
+          ChangeSetName: changeSetName,
+        }),
+      );
 
       if (existingChangeSet?.ExecutionStatus === "EXECUTE_IN_PROGRESS") {
         // Don't try to delete a change set that is currently executing. (I don't
         // know if that's even possible.)
-        await codepipeline.putJobFailureResult({
-          jobId: job.id,
-          failureDetails: {
-            message: `Can't delete in progress change set`,
-            type: "JobFailed",
-          },
-        });
+        await codepipeline.send(
+          new PutJobFailureResultCommand({
+            jobId: job.id,
+            failureDetails: {
+              message: `Can't delete in progress change set`,
+              type: "JobFailed",
+            },
+          }),
+        );
         return;
       } else if (existingChangeSet?.ChangeSetId) {
-        await cloudformation.deleteChangeSet({
-          StackName: stackName,
-          ChangeSetName: changeSetName,
-        });
+        await cloudformation.send(
+          new DeleteChangeSetCommand({
+            StackName: stackName,
+            ChangeSetName: changeSetName,
+          }),
+        );
       }
     } catch (_e) {}
 
     // createChangeSet returns immediately once the the request to make the
     // change set has been made; it doesn't wait for the change set to actually
     // get made.
-    await cloudformation.createChangeSet({
-      StackName: stackName,
-      ChangeSetName: changeSetName,
-      RoleARN: roleArn,
-      Capabilities: [
-        "CAPABILITY_IAM",
-        "CAPABILITY_NAMED_IAM",
-        "CAPABILITY_AUTO_EXPAND",
-      ],
-      TemplateURL: `${templateUrlBase}/spire/templates/root.yml`,
-      Parameters: changeSetParamsArray,
-      IncludeNestedStacks: true,
-    });
+    await cloudformation.send(
+      new CreateChangeSetCommand({
+        StackName: stackName,
+        ChangeSetName: changeSetName,
+        RoleARN: roleArn,
+        Capabilities: [
+          "CAPABILITY_IAM",
+          "CAPABILITY_NAMED_IAM",
+          "CAPABILITY_AUTO_EXPAND",
+        ],
+        TemplateURL: `${templateUrlBase}/spire/templates/root.yml`,
+        Parameters: changeSetParamsArray,
+        IncludeNestedStacks: true,
+      }),
+    );
 
     let changeSetDone = false;
 
@@ -102,22 +119,26 @@ export const handler = async (event) => {
       console.log("Waiting for change set…");
 
       // Check the creation status of the change set
-      const status = await cloudformation.describeChangeSet({
-        StackName: stackName,
-        ChangeSetName: changeSetName,
-      });
+      const status = await cloudformation.send(
+        new DescribeChangeSetCommand({
+          StackName: stackName,
+          ChangeSetName: changeSetName,
+        }),
+      );
       if (status.Status === "CREATE_COMPLETE") {
         // When it's created, the Lambda can stop running and the pipeline
         // can continue
         changeSetDone = true;
         console.log("Change set was created successfully");
-        await codepipeline.putJobSuccessResult({
-          jobId: job.id,
-          outputVariables: {
-            StackName: stackName,
-            ChangeSetName: changeSetName,
-          },
-        });
+        await codepipeline.send(
+          new PutJobSuccessResultCommand({
+            jobId: job.id,
+            outputVariables: {
+              StackName: stackName,
+              ChangeSetName: changeSetName,
+            },
+          }),
+        );
         break;
       } else if (
         // If it's still creating, the Lambda needs to keep waiting
@@ -131,25 +152,29 @@ export const handler = async (event) => {
         console.log("Change set creation failed!");
         console.log(status.Status);
         console.log(status.StatusReason);
-        await codepipeline.putJobFailureResult({
-          jobId: job.id,
-          failureDetails: {
-            message: `${status.Status} - ${status.StatusReason}`,
-            type: "JobFailed",
-          },
-        });
+        await codepipeline.send(
+          new PutJobFailureResultCommand({
+            jobId: job.id,
+            failureDetails: {
+              message: `${status.Status} - ${status.StatusReason}`,
+              type: "JobFailed",
+            },
+          }),
+        );
         break;
       }
     } while (changeSetDone === false);
   } catch (e) {
     const error = /** @type {Error} */ (e);
     console.error(error);
-    await codepipeline.putJobFailureResult({
-      jobId: job.id,
-      failureDetails: {
-        message: `${error.name}: ${error.message}`,
-        type: "JobFailed",
-      },
-    });
+    await codepipeline.send(
+      new PutJobFailureResultCommand({
+        jobId: job.id,
+        failureDetails: {
+          message: `${error.name}: ${error.message}`,
+          type: "JobFailed",
+        },
+      }),
+    );
   }
 };
