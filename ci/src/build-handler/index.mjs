@@ -16,6 +16,10 @@
  */
 
 /** @import { EnvironmentVariable } from "@aws-sdk/client-codebuild" */
+/** @import { EventBridgeEvent } from "aws-lambda" */
+
+/** @typedef {EventBridgeEvent<"push", GitHubPushWebhookPayload>} PushEvent */
+/** @typedef {EventBridgeEvent<"pull_request", GitHubPullRequestWebhookPayload>} PullRequestEvent */
 
 import { request } from "node:https";
 import { CodeBuildClient, StartBuildCommand } from "@aws-sdk/client-codebuild";
@@ -59,7 +63,7 @@ const GITHUB_HEADERS = {
 };
 
 /**
- * @param {*} event
+ * @param {GitHubPullRequestWebhookPayload|GitHubPushWebhookPayload} event
  * @returns {event is GitHubPullRequestWebhookPayload}
  */
 function eventIsPullRequest(event) {
@@ -351,7 +355,7 @@ async function handlePushEvent(event) {
 }
 
 /**
- * @param {*} event
+ * @param {PushEvent|PullRequestEvent} event
  * @returns {Promise<void>}
  */
 export const handler = async (event) => {
@@ -362,10 +366,14 @@ export const handler = async (event) => {
 
   switch (githubEvent) {
     case "push":
-      await handlePushEvent(githubEventObj);
+      await handlePushEvent(
+        /** @type {GitHubPushWebhookPayload} */ (githubEventObj),
+      );
       break;
     case "pull_request":
-      await handlePullRequestEvent(githubEventObj);
+      await handlePullRequestEvent(
+        /** @type {GitHubPullRequestWebhookPayload} */ (githubEventObj),
+      );
       break;
     default:
       console.log("Ignoring this event type!");
