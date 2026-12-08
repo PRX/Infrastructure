@@ -15,6 +15,8 @@
  * the function is intended to handle.
  */
 
+/** @import { EnvironmentVariable } from "@aws-sdk/client-codebuild" */
+
 import { request } from "node:https";
 import { CodeBuildClient, StartBuildCommand } from "@aws-sdk/client-codebuild";
 
@@ -53,6 +55,7 @@ const GITHUB_HEADERS = {
   Authorization: `token ${process.env.GITHUB_ACCESS_TOKEN}`,
   Accept: "application/vnd.github.v3+json",
   "User-Agent": USER_AGENT,
+  "Content-Length": 0,
 };
 
 /**
@@ -71,9 +74,9 @@ function eventIsPullRequest(event) {
  *
  * @param {GitHubPullRequestWebhookPayload|GitHubPushWebhookPayload} event
  * @param {string} buildspec
- * @param {object} environmentVariables
+ * @param {EnvironmentVariable[]} environmentVariables
  * @param {string} projectName
- * @param {object} extraEnvironmentVariables
+ * @param {EnvironmentVariable[]} extraEnvironmentVariables
  */
 async function startBuild(
   event,
