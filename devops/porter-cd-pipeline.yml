@@ -1181,22 +1181,24 @@ Resources:
         exports.handler = async (event) => {
           console.log(JSON.stringify(event));
 
+          const url = `https://${event.detail.region}.console.aws.amazon.com/codesuite/codepipeline/pipelines/${event.details.pipeline}/view?region=${event.detail.region}`;
+
           let msg;
 
           // https://docs.aws.amazon.com/codepipeline/latest/userguide/detect-state-changes-cloudwatch-events.html#detect-state-events-types
           if (event['detail-type'] === 'CodePipeline Action Execution State Change') {
             if (event.detail.action == 'Approve-Prod') {
               if (event.detail.state === 'STARTED') {
-                msg = `:hourglass_flowing_sand: Porter deploy pipeline in ${event.region} needs approval`;
+                msg = `:hourglass_flowing_sand: Porter deploy <${url}|pipeline> in ${event.region} needs approval`;
               }
             }
           }
 
           if (event['detail-type'] === 'CodePipeline Pipeline Execution State Change') {
             if (event.detail.state === 'SUCCEEDED') {
-                msg = `Porter deploy pipeline in ${event.region} succeeded`;
+                msg = `Porter deploy <${url}|pipeline> in ${event.region} succeeded`;
             } else if (event.detail.state === 'FAILED') {
-                msg = `:x: Porter deploy pipeline in ${event.region} failed`;
+                msg = `:x: Porter deploy <${url}|pipeline> in ${event.region} failed`;
             }
           }
 
