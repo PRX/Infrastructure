@@ -332,6 +332,59 @@ Resources:
       Principal: events.amazonaws.com
       SourceArn: !GetAtt KqedNetworkExport.Arn
 
+  WbezNetworkExport:
+    Type: AWS::Events::Rule
+    Condition: EnableProductionRules
+    Properties:
+      Description: WBEZ (CPM) network data export
+      RoleArn: !GetAtt RulesRole.Arn
+      ScheduleExpression: cron(15 0 * * ? *) # 00:15 UTC every day
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt ExportFunction.Arn
+          Id: !Sub "${RootStackName}.Export.WbezNetwork"
+          Input: |-
+            {
+              "PodcastIDs": [
+                12963,
+                15174,
+                15438,
+                15439,
+                15440,
+                15441,
+                15442,
+                15443,
+                15444,
+                15445,
+                15446,
+                16692,
+                18012,
+                18013,
+                18014,
+                18015,
+                18016,
+                18017,
+                18018,
+                18276,
+                18309
+              ],
+              "ObjectPrefix": "PRX/",
+              "Copies": [
+                {
+                  "Mode": "AWS/S3",
+                  "BucketName": "cpm-data-platform-dovetail-exports-prod"
+                }
+              ]
+            }
+  WbezNetworkExportInvokePermission:
+    Condition: EnableProductionRules
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ExportFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt WbezNetworkExport.Arn
+
   WitfNetworkExport:
     Type: AWS::Events::Rule
     Condition: EnableProductionRules
