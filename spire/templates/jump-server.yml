@@ -11,6 +11,7 @@ Parameters:
     Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.1-arm64
   AuthorizedKeys: { Type: CommaDelimitedList }
   EnvironmentType: { Type: String }
+  EnvironmentTypeAbbreviation: { Type: String }
   RootStackName: { Type: String }
   RootStackId: { Type: String }
   NestedChangeSetScrubbingResourcesState: { Type: String }
@@ -59,7 +60,18 @@ Resources:
             Principal:
               Service: ec2.amazonaws.com
         Version: "2012-10-17"
-      # TODO: the actual policies
+      Policies:
+        - PolicyName: HostKeyDataPolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadHostKeys
+                Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                Resource:
+                  - !Sub /prx/${EnvironmentTypeAbbreviation}/Spire/${AWS::Region}/jump-server/ssh_host_ecdsa_key
+                  - !Sub /prx/${EnvironmentTypeAbbreviation}/Spire/${AWS::Region}/jump-server/ssh_host_ed25519_key
       Tags:
         - { Key: prx:meta:tagging-version, Value: "2021-04-07" }
         - { Key: prx:cloudformation:stack-name, Value: !Ref AWS::StackName }
@@ -123,6 +135,20 @@ Resources:
                   truncate -s 0 /home/ec2-user/.ssh/authorized_keys
                   echo "${developer_keys}" >> /home/ec2-user/.ssh/authorized_keys
                 - developer_keys: !Join ["\n", !Ref AuthorizedKeys]
+            02_set_host_keys:
+              # For more information, see:
+              # https://github.com/PRX/internal/wiki/AWS:-Developer-Access
+              command: !Sub
+                - |-
+                  #!/bin/bash
+                  aws ssm get-parameter --with-decryption --name "${ecdsa_parameter_name}" --query Parameter.Value --output text > /etc/ssh/ssh_host_ecdsa_key
+                  ssh-keygen -y -f /etc/ssh/ssh_host_ecdsa_key > /etc/ssh/ssh_host_ecdsa_key.pub
+                  aws ssm get-parameter --with-decryption --name "${ed25519_parameter_name}" --query Parameter.Value --output text > /etc/ssh/ssh_host_ed25519_key
+                  ssh-keygen -y -f /etc/ssh/ssh_host_ed25519_key > /etc/ssh/ssh_host_ed25519_key.pub
+                  chmod 600 /etc/ssh/ssh_host_*_key
+                  systemctl restart sshd
+                - ecdsa_parameter_name: !Sub /prx/${EnvironmentTypeAbbreviation}/Spire/${AWS::Region}/jump-server/ssh_host_ecdsa_key
+                  ed25519_parameter_name: !Sub /prx/${EnvironmentTypeAbbreviation}/Spire/${AWS::Region}/jump-server/ssh_host_ed25519_key
           files:
             /etc/cfn/cfn-hup.conf:
               # Create a configuration file for cfn-hup
