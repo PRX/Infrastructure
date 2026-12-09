@@ -43,10 +43,8 @@ export async function statusBlocks(event) {
 
   // Combine all envionment variables into a single key-value object (rather
   // than multiple arrays of objects)
-  /** @type {Object<string, string>} */
-  const allEnvVars = [...envVars, ...exportedEnvVars].reduce(
-    (acc, cur) => ({ ...acc, [cur.name]: cur.value }),
-    {},
+  const allEnvVars = Object.fromEntries(
+    [...envVars, ...exportedEnvVars].map((v) => [v.name, v.value]),
   );
 
   const ownerAndRepo = allEnvVars.PRX_REPO;

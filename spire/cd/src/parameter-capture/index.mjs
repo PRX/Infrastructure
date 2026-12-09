@@ -76,18 +76,19 @@ async function getStackHierarchy(stackId) {
  * CloudFormation resolved it. This includes all Parameter Store-based stack
  * parameters for all stacks in the array being passed in.
  * @param {Stack[]} stacks
- * @returns {Object}
+ * @returns {Object<string, string>}
  */
 function getAllResolveParameters(stacks) {
-  return stacks
-    .reduce(
-      (acc, cur) => [...acc, ...cur.Parameters.filter((p) => p.ResolvedValue)],
-      [],
-    )
-    .reduce(
-      (acc, cur) => ({ ...acc, [cur.ParameterValue]: cur.ResolvedValue }),
-      {},
-    );
+  return Object.fromEntries(
+    stacks
+      // Get all parameters from all stacks in a single array
+      .flatMap((s) => s.Parameters)
+      // Get only those parameters with a ResolvedValue
+      .filter((p) => p.ResolvedValue)
+      // ParameterValue is the name of parameter in SSM, e.g., /prx/spire/my-key
+      // ResolvedValue is the value of that parameter, e.g., a1b2c3
+      .map((p) => [p.ParameterValue, p.ResolvedValue]),
+  );
 }
 
 /**
