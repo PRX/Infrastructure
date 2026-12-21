@@ -531,3 +531,23 @@ Resources:
         WHERE "date" >= date_format(current_date - interval '0' day, '%Y/%m/%d')
         GROUP BY date_trunc('hour', from_iso8601_timestamp(eventtime))
         ORDER BY "Time" ASC
+  ConsoleEventsByUserQuery:
+    Type: AWS::Athena::NamedQuery
+    Properties:
+      Database: !Ref GlueDatabase
+      Description: >-
+        Find web Console activity
+      Name: Organization Trail console actions by user
+      QueryString: !Sub |
+        SELECT
+          regexp_extract(useridentity.arn, '[^/]+$') AS "Console User",
+          eventSource AS "Service",
+          eventName AS "Action",
+          count(*) AS "Total Events"
+        FROM "${GlueDatabase}"."${CommonTrailTable}"
+        -- FROM "${GlueDatabase}"."${AllTrailTable}"
+        WHERE sessionCredentialFromConsole = 'true'
+          AND "date" >= date_format(current_date - interval '10' day, '%Y/%m/%d')
+          -- AND readonly = 'false' -- Include to report on only read/update/delete events
+        GROUP BY regexp_extract(userIdentity.arn, '[^/]+$'), eventSource, eventName
+        ORDER BY "Total Events" DESC
